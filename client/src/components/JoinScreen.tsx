@@ -177,14 +177,14 @@ export const JoinScreen: React.FC<JoinScreenProps> = ({
             <form onSubmit={handleHostSubmit} className="space-y-5">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                  Host PIN
+                  Host Password
                 </label>
                 <input
                   type="password"
-                  inputMode="numeric"
                   value={hostPin}
                   onChange={(e) => setHostPin(e.target.value)}
-                  placeholder="Default Host PIN is 1234"
+                  placeholder="Enter Host Password"
+                  autoComplete="current-password"
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
                   required
                 />

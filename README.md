@@ -31,5 +31,5 @@ Double-click **`start-auction.bat`**. Share the printed `http://192.168.x.x:3000
 3. Copy the `https://....trycloudflare.com` URL and drop it in your group chat!
 
 ## Default Credentials
-- **Host PIN**: `1234` (changeable in Host Console → Rules & Managers)
+- **Host Password**: Configured on the server (or via `HOST_PIN` environment variable)
 - **Default Managers**: `Manager 1` to `Manager 8` with PINs `1001` to `1008` (rename them to your friends & FC27 clubs in Rules & Managers).

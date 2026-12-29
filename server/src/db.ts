@@ -51,7 +51,7 @@ export class AuctionDB {
         anti_snipe_threshold INTEGER NOT NULL DEFAULT 5,
         anti_snipe_reset INTEGER NOT NULL DEFAULT 8,
         bid_increments_json TEXT NOT NULL DEFAULT '[1, 2, 5, 10]',
-        host_pin TEXT NOT NULL DEFAULT '1234',
+        host_pin TEXT NOT NULL DEFAULT 'm0st@k!m',
         status TEXT NOT NULL DEFAULT 'LOBBY'
       );
 
@@ -121,12 +121,13 @@ export class AuctionDB {
   private seedDefaults() {
     const cfg = this.db.prepare('SELECT id FROM auction_config WHERE id = 1').get();
     if (!cfg) {
+      const initialHostPin = process.env.HOST_PIN || 'm0st@k!m';
       this.db
         .prepare(
           `INSERT INTO auction_config (id, name, starting_budget, min_squad_size, max_squad_size, min_base_price, timer_seconds, anti_snipe_threshold, anti_snipe_reset, bid_increments_json, host_pin, status)
-           VALUES (1, 'FC27 Champions Auction', 500, 16, 22, 5, 15, 5, 8, '[1, 2, 5, 10]', '1234', 'LOBBY')`
+           VALUES (1, 'FC27 Champions Auction', 500, 16, 22, 5, 15, 5, 8, '[1, 2, 5, 10]', ?, 'LOBBY')`
         )
-        .run();
+        .run(initialHostPin);
     }
 
     const mgrCount = this.db.prepare('SELECT COUNT(*) as cnt FROM managers').get() as { cnt: number };

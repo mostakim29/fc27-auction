@@ -409,7 +409,6 @@ if (isMain) {
     for (const ip of getLocalIPs()) {
       console.log(`  Wi-Fi:    http://${ip}:${PORT}`);
     }
-    console.log(`  Default Host PIN: 1234`);
     console.log('=================================================\n');
   });
 }
