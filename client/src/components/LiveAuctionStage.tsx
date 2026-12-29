@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AuctionStateSnapshot, ManagerPublic } from '../types';
 import { PlayerCard, FutShieldCard } from './PlayerCard';
 import { SquadPitchBuilder } from './SquadPitchBuilder';
+import { playErrorBuzz } from '../utils/sound';
 import { AlertCircle, CheckCircle2, Clock, Flame, Gavel, Shield, Wallet } from 'lucide-react';
 
 interface LiveAuctionStageProps {
@@ -40,6 +41,7 @@ export const LiveAuctionStage: React.FC<LiveAuctionStageProps> = ({
     const res = await onPlaceBid(amount);
     setSubmitting(false);
     if (!res.ok) {
+      playErrorBuzz();
       setBidError(res.error || 'Bid rejected');
       setTimeout(() => setBidError(null), 3500);
     } else {

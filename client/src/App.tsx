@@ -9,10 +9,15 @@ import { TransferHelper } from './components/TransferHelper';
 import { BigScreenView } from './components/BigScreenView';
 import {
   isSoundMuted,
+  playAntiSnipeReset,
   playBidChime,
   playCountdownTick,
+  playMyBidSound,
+  playOutbidAlert,
+  playPlayerWalkout,
   playSoldGavel,
   playUnsoldTone,
+  playYouWonFanfare,
   setSoundMuted,
 } from './utils/sound';
 import {
@@ -52,6 +57,9 @@ export default function App() {
 
   const serverOffsetRef = useRef(0);
   const prevBidIdRef = useRef<number | null>(null);
+  const prevBidderIdRef = useRef<number | null>(null);
+  const prevActivePlayerIdRef = useRef<number | null>(null);
+  const prevTimerEndsAtRef = useRef<number | null>(null);
   const prevBannerTsRef = useRef<number | null>(null);
   const lastTickSecRef = useRef<number | null>(null);
 
@@ -70,18 +78,51 @@ export default function App() {
       serverOffsetRef.current = snapshot.serverTime - Date.now();
       setState(snapshot);
 
-      // Trigger sound effects on new bid
+      const myId = role.kind === 'manager' ? role.managerId : null;
+
+      // 1. New player walkout fanfare
+      const activeId = snapshot.activePlayer?.id ?? null;
+      if (activeId !== null && prevActivePlayerIdRef.current !== null && activeId !== prevActivePlayerIdRef.current) {
+        playPlayerWalkout(snapshot.activePlayer?.ovr ?? 80);
+      }
+      prevActivePlayerIdRef.current = activeId;
+
+      // 2. Bid sound effects (My Bid vs Outbid Alert vs Rival Bid + Anti-Snipe reset)
       const latestBid = snapshot.recentBids[0];
       if (latestBid && prevBidIdRef.current !== null && latestBid.id !== prevBidIdRef.current) {
-        playBidChime();
+        if (myId !== null && latestBid.managerId === myId) {
+          playMyBidSound();
+        } else if (myId !== null && prevBidderIdRef.current === myId && latestBid.managerId !== myId) {
+          playOutbidAlert();
+        } else {
+          playBidChime();
+        }
+
+        // Detect anti-snipe timer extension
+        if (
+          snapshot.timerEndsAt !== null &&
+          prevTimerEndsAtRef.current !== null &&
+          snapshot.timerEndsAt > prevTimerEndsAtRef.current + 1200
+        ) {
+          setTimeout(() => playAntiSnipeReset(), 110);
+        }
       }
       prevBidIdRef.current = latestBid ? latestBid.id : null;
+      prevBidderIdRef.current = latestBid ? latestBid.managerId : null;
+      prevTimerEndsAtRef.current = snapshot.timerEndsAt;
 
-      // Trigger sound effects on SOLD / UNSOLD banner
+      // 3. SOLD / UNSOLD fanfare (extra victory fanfare if YOU won!)
       if (snapshot.lastBanner && snapshot.lastBanner.timestamp !== prevBannerTsRef.current) {
         if (prevBannerTsRef.current !== null) {
-          if (snapshot.lastBanner.status === 'SOLD') playSoldGavel();
-          else playUnsoldTone();
+          if (snapshot.lastBanner.status === 'SOLD') {
+            if (myId !== null && snapshot.lastBanner.player?.managerId === myId) {
+              playYouWonFanfare();
+            } else {
+              playSoldGavel();
+            }
+          } else {
+            playUnsoldTone();
+          }
         }
         prevBannerTsRef.current = snapshot.lastBanner.timestamp;
       }
@@ -128,10 +169,10 @@ export default function App() {
         setRemainingMs(ms);
 
         const sec = Math.ceil(ms / 1000);
-        if (sec <= 3 && sec > 0 && sec !== lastTickSecRef.current) {
-          playCountdownTick();
+        if (sec <= 5 && sec > 0 && sec !== lastTickSecRef.current) {
+          playCountdownTick(sec);
           lastTickSecRef.current = sec;
-        } else if (sec > 3) {
+        } else if (sec > 5) {
           lastTickSecRef.current = null;
         }
       } else {
