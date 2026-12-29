@@ -152,7 +152,8 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Import failed');
-      showToast('ok', `Imported ${data.importedCount} FC27 players into the auction pool!`);
+      const dupNote = data.skippedDuplicates > 0 ? ` (${data.skippedDuplicates} duplicates skipped)` : '';
+      showToast('ok', `Imported ${data.importedCount} new FC27 players${dupNote}!`);
       fetchQueued();
       setSubTab('live');
     } catch (err) {
@@ -181,7 +182,8 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'CSV upload failed');
-      showToast('ok', `Uploaded ${data.importedCount} players from ${file.name}`);
+      const dupNote = data.skippedDuplicates > 0 ? ` (${data.skippedDuplicates} duplicates skipped)` : '';
+      showToast('ok', `Uploaded ${data.importedCount} new players from ${file.name}${dupNote}`);
       fetchQueued();
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'CSV upload failed');

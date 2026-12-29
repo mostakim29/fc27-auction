@@ -102,10 +102,23 @@ export function parseCsvToPlayers(
   // Sort highest OVR first
   parsed.sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
 
-  if (options?.maxPlayers && options.maxPlayers > 0 && parsed.length > options.maxPlayers) {
-    return parsed.slice(0, options.maxPlayers);
+  // Deduplicate within the CSV by eaPlayerId or normalized name+club (keeps highest OVR)
+  const seenIds = new Set<string>();
+  const seenNameClub = new Set<string>();
+  const unique: ImportablePlayer[] = [];
+  for (const p of parsed) {
+    if (p.eaPlayerId && seenIds.has(p.eaPlayerId)) continue;
+    const ncKey = `${p.name.toLowerCase()}|${p.realClub.toLowerCase()}`;
+    if (seenNameClub.has(ncKey)) continue;
+    if (p.eaPlayerId) seenIds.add(p.eaPlayerId);
+    seenNameClub.add(ncKey);
+    unique.push(p);
   }
-  return parsed;
+
+  if (options?.maxPlayers && options.maxPlayers > 0 && unique.length > options.maxPlayers) {
+    return unique.slice(0, options.maxPlayers);
+  }
+  return unique;
 }
 
 let cachedMeta: DatasetMeta | null = null;

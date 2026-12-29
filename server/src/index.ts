@@ -178,8 +178,9 @@ export function createAuctionServer(dbPath = DB_PATH) {
     const cfg = db.getConfig();
     const players = parseCsvToPlayers(csvContent, opts, cfg.minBasePrice);
     const count = db.insertPlayers(players, opts.replaceExisting);
+    const skippedDuplicates = players.length - count;
     engine.broadcast();
-    res.json({ ok: true, importedCount: count });
+    res.json({ ok: true, importedCount: count, skippedDuplicates });
   });
 
   // Custom CSV text upload
@@ -200,8 +201,9 @@ export function createAuctionServer(dbPath = DB_PATH) {
     const cfg = db.getConfig();
     const players = parseCsvToPlayers(csvText, opts, cfg.minBasePrice);
     const count = db.insertPlayers(players, Boolean(opts.replaceExisting));
+    const skippedDuplicates = players.length - count;
     engine.broadcast();
-    res.json({ ok: true, importedCount: count });
+    res.json({ ok: true, importedCount: count, skippedDuplicates });
   });
 
   // Add single player manually
@@ -277,6 +279,7 @@ export function createAuctionServer(dbPath = DB_PATH) {
   app.post('/api/admin/restore', requireHost, (req, res) => {
     try {
       db.restoreBackup(req.body);
+      db.deduplicatePlayers();
       engine.broadcast();
       res.json({ ok: true });
     } catch (err) {
@@ -436,10 +439,15 @@ function getLocalIPs(): string[] {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
 if (isMain) {
   const PORT = Number(process.env.PORT ?? 3000);
-  const { server, cloudSync } = createAuctionServer(DB_PATH);
+  const { server, db, cloudSync } = createAuctionServer(DB_PATH);
   (async () => {
     if (cloudSync.isEnabled()) {
       await cloudSync.restoreOnStartup();
+    }
+    const removedDups = db.deduplicatePlayers();
+    if (removedDups > 0) {
+      console.log(`[Startup] Cleaned up ${removedDups} duplicate player entries.`);
+      cloudSync.scheduleSave();
     }
     server.listen(PORT, '0.0.0.0', () => {
       console.log('\n=================================================');

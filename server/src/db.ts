@@ -365,13 +365,25 @@ export class AuctionDB {
   ): number {
     this.db.exec('BEGIN TRANSACTION');
     try {
+      const existingEaIds = new Set<string>();
+      const existingNameKeys = new Set<string>();
+
       if (replaceExisting) {
         this.db.exec('DELETE FROM bids');
         this.db.exec('DELETE FROM players');
         const cfg = this.getConfig();
         this.db.prepare('UPDATE managers SET budget_remaining = ?').run(cfg.startingBudget);
         this.db.prepare("UPDATE auction_config SET status = 'LOBBY' WHERE id = 1").run();
+      } else {
+        const existingRows = this.db
+          .prepare('SELECT ea_player_id, name, real_club FROM players')
+          .all() as { ea_player_id: string | null; name: string; real_club: string }[];
+        for (const r of existingRows) {
+          if (r.ea_player_id) existingEaIds.add(String(r.ea_player_id));
+          existingNameKeys.add(`${String(r.name).trim().toLowerCase()}|${String(r.real_club ?? '').trim().toLowerCase()}`);
+        }
       }
+
       const stmt = this.db.prepare(`
         INSERT INTO players (
           ea_player_id, name, position, alternate_positions, ovr, real_club, league, nationality,
@@ -379,9 +391,19 @@ export class AuctionDB {
           skill_moves, weak_foot, preferred_foot, playstyles, status
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED')
       `);
+
+      let inserted = 0;
       for (const p of players) {
+        const eaId = p.eaPlayerId ? String(p.eaPlayerId) : null;
+        const nameKey = `${p.name.trim().toLowerCase()}|${p.realClub.trim().toLowerCase()}`;
+        if ((eaId && existingEaIds.has(eaId)) || existingNameKeys.has(nameKey)) {
+          continue;
+        }
+        if (eaId) existingEaIds.add(eaId);
+        existingNameKeys.add(nameKey);
+
         stmt.run(
-          p.eaPlayerId,
+          eaId,
           p.name,
           p.position,
           p.alternatePositions,
@@ -403,9 +425,48 @@ export class AuctionDB {
           p.preferredFoot,
           p.playstyles
         );
+        inserted++;
       }
       this.db.exec('COMMIT');
-      return players.length;
+      return inserted;
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  /** Removes duplicate player rows, always preserving SOLD / ACTIVE rows first */
+  public deduplicatePlayers(): number {
+    const rows = this.db
+      .prepare(
+        `SELECT id, ea_player_id, name, real_club, status FROM players
+         ORDER BY CASE status WHEN 'SOLD' THEN 1 WHEN 'ACTIVE' THEN 2 WHEN 'QUEUED' THEN 3 ELSE 4 END, id ASC`
+      )
+      .all() as { id: number; ea_player_id: string | null; name: string; real_club: string; status: string }[];
+
+    const seenEaIds = new Set<string>();
+    const seenNameKeys = new Set<string>();
+    const idsToDelete: number[] = [];
+
+    for (const r of rows) {
+      const eaId = r.ea_player_id ? String(r.ea_player_id) : null;
+      const nameKey = `${String(r.name).trim().toLowerCase()}|${String(r.real_club ?? '').trim().toLowerCase()}`;
+      const isDup = (eaId !== null && seenEaIds.has(eaId)) || seenNameKeys.has(nameKey);
+      if (isDup && r.status !== 'SOLD' && r.status !== 'ACTIVE') {
+        idsToDelete.push(r.id);
+      } else {
+        if (eaId) seenEaIds.add(eaId);
+        seenNameKeys.add(nameKey);
+      }
+    }
+
+    if (idsToDelete.length === 0) return 0;
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      const del = this.db.prepare('DELETE FROM players WHERE id = ?');
+      for (const id of idsToDelete) del.run(id);
+      this.db.exec('COMMIT');
+      return idsToDelete.length;
     } catch (err) {
       this.db.exec('ROLLBACK');
       throw err;
