@@ -137,6 +137,23 @@ const FORMATIONS: FormationDef[] = [
     ],
   },
   {
+    id: '4-4-1-1',
+    name: '4-4-1-1',
+    slots: [
+      { slotId: 'xi-0', label: 'ST', group: 'FWD', x: 50, y: 10 },
+      { slotId: 'xi-1', label: 'CAM', group: 'MID', x: 50, y: 29 },
+      { slotId: 'xi-2', label: 'LM', group: 'MID', x: 13, y: 45 },
+      { slotId: 'xi-3', label: 'CM', group: 'MID', x: 37, y: 49 },
+      { slotId: 'xi-4', label: 'CM', group: 'MID', x: 63, y: 49 },
+      { slotId: 'xi-5', label: 'RM', group: 'MID', x: 87, y: 45 },
+      { slotId: 'xi-6', label: 'LB', group: 'DEF', x: 13, y: 70 },
+      { slotId: 'xi-7', label: 'CB', group: 'DEF', x: 37, y: 73 },
+      { slotId: 'xi-8', label: 'CB', group: 'DEF', x: 63, y: 73 },
+      { slotId: 'xi-9', label: 'RB', group: 'DEF', x: 87, y: 70 },
+      { slotId: 'xi-10', label: 'GK', group: 'GK', x: 50, y: 90 },
+    ],
+  },
+  {
     id: '4-1-2-1-2',
     name: '4-1-2-1-2 (Narrow)',
     slots: [
