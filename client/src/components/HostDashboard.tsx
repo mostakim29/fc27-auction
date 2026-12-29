@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AuctionStateSnapshot, DatasetMeta, ManagerAdmin, Player } from '../types';
-import { PlayerCard } from './PlayerCard';
+import { PlayerCard, FutShieldCard } from './PlayerCard';
 import {
   CheckCircle2,
   Database,
@@ -383,26 +383,39 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
                   <PlayerCard player={state.activePlayer} />
                 ) : state.lastBanner ? (
                   <div
-                    className={`rounded-2xl border p-6 text-center animate-sold-pop ${
+                    className={`rounded-2xl border p-5 animate-sold-pop ${
                       state.lastBanner.status === 'SOLD'
-                        ? 'border-emerald-500/50 bg-emerald-950/40'
+                        ? 'border-emerald-500/50 bg-gradient-to-br from-emerald-950/50 via-slate-900 to-slate-950'
                         : 'border-slate-700 bg-slate-900'
                     }`}
                   >
-                    <div className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                      Previous Lot
-                    </div>
-                    <div className="mt-1 text-3xl font-black text-white">
-                      {state.lastBanner.playerName} ({state.lastBanner.playerOvr} {state.lastBanner.playerPosition})
-                    </div>
-                    {state.lastBanner.status === 'SOLD' ? (
-                      <div className="mt-2 text-xl font-black text-emerald-400">
-                        SOLD to {state.lastBanner.managerName} ({state.lastBanner.managerClub}) for $
-                        {state.lastBanner.soldPrice}M
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
+                      {state.lastBanner.player && (
+                        <FutShieldCard player={state.lastBanner.player} size="md" />
+                      )}
+                      <div className="text-center sm:text-left">
+                        <div className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                          Previous Lot
+                        </div>
+                        <div className="mt-1 text-2xl font-black text-white">
+                          {state.lastBanner.playerName}
+                        </div>
+                        {state.lastBanner.status === 'SOLD' ? (
+                          <div className="mt-2 space-y-1">
+                            <div className="text-3xl font-black text-emerald-400 tabular-nums">
+                              SOLD — ${state.lastBanner.soldPrice}M
+                            </div>
+                            <div className="text-sm font-bold text-white">
+                              Signed by {state.lastBanner.managerName} ({state.lastBanner.managerClub})
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-2 inline-block rounded-lg bg-amber-500/15 border border-amber-500/40 px-4 py-1 text-lg font-black text-amber-400">
+                            UNSOLD
+                          </div>
+                        )}
                       </div>
-                    ) : (
-                      <div className="mt-2 text-xl font-bold text-amber-400">UNSOLD</div>
-                    )}
+                    </div>
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-slate-400">

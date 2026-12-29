@@ -82,6 +82,7 @@ export interface BidRecord {
 }
 
 export interface LastSaleBanner {
+  player: Player;
   playerName: string;
   playerOvr: number;
   playerPosition: string;

@@ -366,6 +366,7 @@ export class AuctionEngine {
         this.db.setAuctionStatus('SOLD');
         this.lastSoldPlayerId = active.id;
         this.lastBanner = {
+          player: { ...active, status: 'SOLD', soldPrice: topBid.amount, managerId: winner.id },
           playerName: active.name,
           playerOvr: active.ovr,
           playerPosition: active.position,
@@ -381,6 +382,7 @@ export class AuctionEngine {
       this.db.updatePlayerStatus(active.id, 'UNSOLD', null, null);
       this.db.setAuctionStatus('UNSOLD');
       this.lastBanner = {
+        player: { ...active, status: 'UNSOLD', soldPrice: null, managerId: null },
         playerName: active.name,
         playerOvr: active.ovr,
         playerPosition: active.position,

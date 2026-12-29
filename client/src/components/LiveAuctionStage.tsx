@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AuctionStateSnapshot, ManagerPublic } from '../types';
-import { PlayerCard } from './PlayerCard';
+import { PlayerCard, FutShieldCard } from './PlayerCard';
 import { SquadPitchBuilder } from './SquadPitchBuilder';
 import { AlertCircle, CheckCircle2, Clock, Flame, Gavel, Shield, Wallet } from 'lucide-react';
 
@@ -281,33 +281,56 @@ export const LiveAuctionStage: React.FC<LiveAuctionStageProps> = ({
         </div>
       ) : state.lastBanner ? (
         <div
-          className={`rounded-2xl border p-10 text-center animate-sold-pop ${
+          className={`rounded-2xl border p-6 sm:p-8 animate-sold-pop ${
             state.lastBanner.status === 'SOLD'
-              ? 'border-emerald-500/50 bg-gradient-to-b from-emerald-950/50 to-slate-900'
+              ? 'border-emerald-500/50 bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-950'
               : 'border-slate-700 bg-slate-900'
           }`}
         >
-          <div className="text-xs font-bold uppercase tracking-widest text-slate-400">Lot Closed</div>
-          <h2 className="mt-2 text-3xl sm:text-5xl font-black text-white">{state.lastBanner.playerName}</h2>
-          <div className="mt-1 text-sm font-semibold text-slate-400">
-            {state.lastBanner.playerOvr} OVR • {state.lastBanner.playerPosition}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10">
+            {state.lastBanner.player && (
+              <FutShieldCard player={state.lastBanner.player} size="lg" />
+            )}
+
+            <div className="text-center sm:text-left">
+              <div className="text-xs font-bold uppercase tracking-widest text-slate-400">Lot Closed</div>
+              <h2 className="mt-1 text-2xl sm:text-4xl font-black text-white">{state.lastBanner.playerName}</h2>
+              <div className="mt-1 text-sm font-semibold text-slate-400">
+                {state.lastBanner.playerOvr} OVR • {state.lastBanner.playerPosition}
+                {state.lastBanner.player?.realClub ? ` • ${state.lastBanner.player.realClub}` : ''}
+              </div>
+
+              {state.lastBanner.status === 'SOLD' ? (
+                <div
+                  className="mt-5 inline-flex flex-col items-center sm:items-start rounded-2xl border px-7 py-4"
+                  style={{
+                    borderColor: `${state.lastBanner.managerColor ?? '#10b981'}66`,
+                    backgroundColor: `${state.lastBanner.managerColor ?? '#10b981'}1a`,
+                  }}
+                >
+                  <span className="text-xs font-extrabold uppercase tracking-widest text-emerald-300">
+                    SOLD FOR
+                  </span>
+                  <span className="text-4xl sm:text-5xl font-black text-emerald-400 tabular-nums">
+                    ${state.lastBanner.soldPrice}M
+                  </span>
+                  <div className="mt-2 flex items-center gap-2 text-base font-black text-white">
+                    <span
+                      className="h-3 w-3 rounded-full shrink-0"
+                      style={{ backgroundColor: state.lastBanner.managerColor ?? '#10b981' }}
+                    />
+                    {state.lastBanner.managerName} ({state.lastBanner.managerClub})
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-5 inline-block rounded-xl bg-amber-500/15 border border-amber-500/40 px-6 py-2.5 text-2xl font-black text-amber-300">
+                  UNSOLD
+                </div>
+              )}
+
+              <p className="mt-5 text-xs text-slate-500">Waiting for the Host to bring up the next player...</p>
+            </div>
           </div>
-          {state.lastBanner.status === 'SOLD' ? (
-            <div className="mt-5 inline-flex flex-col items-center rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-8 py-4">
-              <span className="text-xs font-bold uppercase tracking-widest text-emerald-300">SOLD FOR</span>
-              <span className="text-4xl font-black text-emerald-400 tabular-nums">
-                ${state.lastBanner.soldPrice}M
-              </span>
-              <span className="mt-1 text-base font-bold text-white">
-                {state.lastBanner.managerName} ({state.lastBanner.managerClub})
-              </span>
-            </div>
-          ) : (
-            <div className="mt-5 inline-block rounded-xl bg-amber-500/15 border border-amber-500/40 px-6 py-2.5 text-xl font-black text-amber-300">
-              UNSOLD
-            </div>
-          )}
-          <p className="mt-6 text-xs text-slate-500">Waiting for the Host to bring up the next player...</p>
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-12 text-center">

@@ -1,6 +1,6 @@
 import React from 'react';
 import { AuctionStateSnapshot } from '../types';
-import { PlayerCard } from './PlayerCard';
+import { PlayerCard, FutShieldCard } from './PlayerCard';
 import { ArrowLeft, Clock, Trophy } from 'lucide-react';
 
 interface BigScreenViewProps {
@@ -76,19 +76,28 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({ state, remainingMs
             </div>
           </div>
         ) : state.lastBanner ? (
-          <div className="rounded-3xl border border-emerald-500/40 bg-slate-900 p-12 text-center animate-sold-pop">
-            <div className="text-sm font-bold uppercase tracking-widest text-slate-400">LOT RESULT</div>
-            <div className="mt-2 text-6xl font-black text-white">{state.lastBanner.playerName}</div>
-            {state.lastBanner.status === 'SOLD' ? (
-              <div className="mt-6">
-                <span className="text-5xl font-black text-emerald-400">SOLD — ${state.lastBanner.soldPrice}M</span>
-                <div className="mt-2 text-2xl font-bold text-white">
-                  {state.lastBanner.managerName} ({state.lastBanner.managerClub})
-                </div>
+          <div className="rounded-3xl border border-emerald-500/40 bg-gradient-to-br from-emerald-950/50 via-slate-900 to-slate-950 p-10 animate-sold-pop">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-10">
+              {state.lastBanner.player && (
+                <FutShieldCard player={state.lastBanner.player} size="lg" />
+              )}
+              <div className="text-center sm:text-left">
+                <div className="text-sm font-bold uppercase tracking-widest text-slate-400">LOT RESULT</div>
+                <div className="mt-2 text-4xl sm:text-5xl font-black text-white">{state.lastBanner.playerName}</div>
+                {state.lastBanner.status === 'SOLD' ? (
+                  <div className="mt-5">
+                    <span className="text-5xl font-black text-emerald-400 tabular-nums">
+                      SOLD — ${state.lastBanner.soldPrice}M
+                    </span>
+                    <div className="mt-2 text-2xl font-bold text-white">
+                      {state.lastBanner.managerName} ({state.lastBanner.managerClub})
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-5 text-5xl font-black text-amber-400">UNSOLD</div>
+                )}
               </div>
-            ) : (
-              <div className="mt-6 text-5xl font-black text-amber-400">UNSOLD</div>
-            )}
+            </div>
           </div>
         ) : (
           <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-16 text-center">
