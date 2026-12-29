@@ -213,10 +213,18 @@ export class AuctionEngine {
     return { ok: true };
   }
 
-  public drawRandomPlayer(tier?: string, autoStart = false): ActionResult {
-    const queued = this.db.getPlayers({ status: 'QUEUED', tier: tier && tier !== 'ALL' ? tier : undefined });
+  public drawRandomPlayer(tier?: string, autoStart = false, position?: string): ActionResult {
+    let queued = this.db.getPlayers({ status: 'QUEUED', tier: tier && tier !== 'ALL' ? tier : undefined });
+    if (position && position !== 'ALL') {
+      const posUpper = position.toUpperCase();
+      if (['GK', 'DEF', 'MID', 'FWD'].includes(posUpper)) {
+        queued = queued.filter((p) => p.posGroup === posUpper);
+      } else {
+        queued = queued.filter((p) => p.position.toUpperCase() === posUpper);
+      }
+    }
     if (queued.length === 0) {
-      return { ok: false, error: 'No queued players remaining in that tier.' };
+      return { ok: false, error: 'No queued players remaining matching that tier & position filter.' };
     }
     const chosen = queued[Math.floor(Math.random() * queued.length)];
     return this.nominatePlayer(chosen.id, autoStart);

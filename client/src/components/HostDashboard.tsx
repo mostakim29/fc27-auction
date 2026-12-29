@@ -50,6 +50,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
   const [queuedPlayers, setQueuedPlayers] = useState<Player[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTier, setSelectedTier] = useState('ALL');
+  const [selectedPosition, setSelectedPosition] = useState('ALL');
   const [autoStartOnDraw, setAutoStartOnDraw] = useState(true);
 
   // Dataset import
@@ -285,8 +286,15 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
     }
   };
 
-  const filteredQueue = queuedPlayers
+  const filteredQueueAll = queuedPlayers
     .filter((p) => (selectedTier === 'ALL' ? true : p.tier === selectedTier))
+    .filter((p) => {
+      if (selectedPosition === 'ALL') return true;
+      if (['GK', 'DEF', 'MID', 'FWD'].includes(selectedPosition)) {
+        return p.posGroup === selectedPosition;
+      }
+      return p.position.toUpperCase() === selectedPosition;
+    })
     .filter((p) => {
       if (!searchTerm.trim()) return true;
       const q = searchTerm.toLowerCase();
@@ -296,8 +304,24 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
         p.position.toLowerCase().includes(q) ||
         p.nationality.toLowerCase().includes(q)
       );
-    })
-    .slice(0, 60);
+    });
+
+  const filteredQueue = filteredQueueAll.slice(0, 60);
+
+  const posGroupCounts = {
+    GK: queuedPlayers.filter((p) => p.posGroup === 'GK').length,
+    DEF: queuedPlayers.filter((p) => p.posGroup === 'DEF').length,
+    MID: queuedPlayers.filter((p) => p.posGroup === 'MID').length,
+    FWD: queuedPlayers.filter((p) => p.posGroup === 'FWD').length,
+  };
+
+  const specificPositions = Array.from(new Set(queuedPlayers.map((p) => p.position.toUpperCase()))).sort();
+  const drawLabel =
+    selectedTier === 'ALL' && selectedPosition === 'ALL'
+      ? 'All'
+      : [selectedTier !== 'ALL' ? selectedTier : null, selectedPosition !== 'ALL' ? selectedPosition : null]
+          .filter(Boolean)
+          .join(' • ');
 
   const tierNames = Object.keys(state.stats.tiers);
   const secondsLeft = (remainingMs / 1000).toFixed(1);
@@ -506,12 +530,13 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
                           onClick={() =>
                             handleHostAction('host:draw_random', {
                               tier: selectedTier,
+                              position: selectedPosition,
                               autoStart: autoStartOnDraw,
                             })
                           }
                           className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-sm font-black text-slate-950"
                         >
-                          <Dices className="h-4 w-4" /> Draw Random ({selectedTier})
+                          <Dices className="h-4 w-4" /> Draw Random ({drawLabel})
                         </button>
                         <button
                           onClick={() => handleHostAction('host:revert_last_sale', undefined, 'Last sale reverted & refunded')}
@@ -573,12 +598,19 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
 
           {/* Right: Searchable Player Queue */}
           <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900 p-4 flex flex-col max-h-[680px]">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="font-bold text-white">Queued Players ({queuedPlayers.length})</h3>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <h3 className="font-bold text-white">
+                Queued Players ({filteredQueueAll.length}
+                {filteredQueueAll.length !== queuedPlayers.length ? ` / ${queuedPlayers.length}` : ''})
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 mb-2.5">
               <select
                 value={selectedTier}
                 onChange={(e) => setSelectedTier(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200"
+                aria-label="Filter by Tier"
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-amber-400 focus:outline-none"
               >
                 <option value="ALL">All Tiers</option>
                 {tierNames.map((t) => (
@@ -586,6 +618,28 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
                     {t} ({state.stats.tiers[t]})
                   </option>
                 ))}
+              </select>
+
+              <select
+                value={selectedPosition}
+                onChange={(e) => setSelectedPosition(e.target.value)}
+                aria-label="Filter by Position"
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-amber-400 focus:outline-none"
+              >
+                <option value="ALL">All Positions</option>
+                <optgroup label="Position Groups">
+                  <option value="GK">GK — Goalkeepers ({posGroupCounts.GK})</option>
+                  <option value="DEF">DEF — Defenders ({posGroupCounts.DEF})</option>
+                  <option value="MID">MID — Midfielders ({posGroupCounts.MID})</option>
+                  <option value="FWD">FWD — Forwards ({posGroupCounts.FWD})</option>
+                </optgroup>
+                <optgroup label="Specific Position">
+                  {specificPositions.map((pos) => (
+                    <option key={pos} value={pos}>
+                      {pos}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 

@@ -320,10 +320,13 @@ export function createAuctionServer(dbPath = DB_PATH) {
       cb?.(engine.nominatePlayer(Number(payload?.playerId), Boolean(payload?.autoStart)));
     });
 
-    socket.on('host:draw_random', (payload: { tier?: string; autoStart?: boolean }, cb?: (res: unknown) => void) => {
-      if (!isHost) { cb?.({ ok: false, error: 'Host auth required' }); return; }
-      cb?.(engine.drawRandomPlayer(payload?.tier, Boolean(payload?.autoStart)));
-    });
+    socket.on(
+      'host:draw_random',
+      (payload: { tier?: string; position?: string; autoStart?: boolean }, cb?: (res: unknown) => void) => {
+        if (!isHost) { cb?.({ ok: false, error: 'Host auth required' }); return; }
+        cb?.(engine.drawRandomPlayer(payload?.tier, Boolean(payload?.autoStart), payload?.position));
+      }
+    );
 
     socket.on('host:start_bidding', (_payload: unknown, cb?: (res: unknown) => void) => {
       if (!isHost) { cb?.({ ok: false, error: 'Host auth required' }); return; }
