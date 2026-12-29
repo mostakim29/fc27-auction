@@ -10,6 +10,7 @@ import { AuctionDB } from './db.js';
 import { AuctionEngine } from './auctionEngine.js';
 import { getBundledDatasetMeta, parseCsvToPlayers } from './csvImporter.js';
 import { resolvePlayerAssets } from './playerImages.js';
+import { SpecialtyFilter } from './playerTraits.js';
 import { SmartImportOptions } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -262,6 +263,24 @@ export function createAuctionServer(dbPath = DB_PATH) {
     res.json({ ok: true });
   });
 
+  // Full auction backup & restore (protects against Render free-tier restarts)
+  app.get('/api/admin/backup', requireHost, (_req, res) => {
+    const backup = db.exportBackup();
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="fc27-auction-backup.json"`);
+    res.json(backup);
+  });
+
+  app.post('/api/admin/restore', requireHost, (req, res) => {
+    try {
+      db.restoreBackup(req.body);
+      engine.broadcast();
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to restore backup' });
+    }
+  });
+
   // Post-auction FC27 transfer checklist toggle (Host or any Manager can tick off transfers)
   app.patch('/api/players/:id/transfer', (req, res) => {
     const id = Number(req.params.id);
@@ -322,9 +341,19 @@ export function createAuctionServer(dbPath = DB_PATH) {
 
     socket.on(
       'host:draw_random',
-      (payload: { tier?: string; position?: string; autoStart?: boolean }, cb?: (res: unknown) => void) => {
+      (
+        payload: { tier?: string; position?: string; specialty?: SpecialtyFilter; autoStart?: boolean },
+        cb?: (res: unknown) => void
+      ) => {
         if (!isHost) { cb?.({ ok: false, error: 'Host auth required' }); return; }
-        cb?.(engine.drawRandomPlayer(payload?.tier, Boolean(payload?.autoStart), payload?.position));
+        cb?.(
+          engine.drawRandomPlayer(
+            payload?.tier,
+            Boolean(payload?.autoStart),
+            payload?.position,
+            payload?.specialty
+          )
+        );
       }
     );
 

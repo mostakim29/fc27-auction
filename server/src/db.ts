@@ -545,6 +545,140 @@ export class AuctionDB {
     }
   }
 
+  public exportBackup() {
+    const config = this.db.prepare('SELECT * FROM auction_config WHERE id = 1').get();
+    const managers = this.db.prepare('SELECT * FROM managers ORDER BY id ASC').all();
+    const players = this.db.prepare('SELECT * FROM players ORDER BY id ASC').all();
+    const bids = this.db.prepare('SELECT * FROM bids ORDER BY id ASC').all();
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      config,
+      managers,
+      players,
+      bids,
+    };
+  }
+
+  public restoreBackup(backup: {
+    config?: Record<string, unknown>;
+    managers?: Record<string, unknown>[];
+    players?: Record<string, unknown>[];
+    bids?: Record<string, unknown>[];
+  }) {
+    if (!backup || !backup.config || !Array.isArray(backup.managers) || !Array.isArray(backup.players)) {
+      throw new Error('Invalid backup file format.');
+    }
+
+    this.db.exec('PRAGMA foreign_keys = OFF;');
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      this.db.exec('DELETE FROM bids');
+      this.db.exec('DELETE FROM players');
+      this.db.exec('DELETE FROM managers');
+
+      const c = backup.config;
+      const safeStatus = String(c.status ?? 'LOBBY') === 'BIDDING' ? 'PAUSED' : String(c.status ?? 'LOBBY');
+      this.db
+        .prepare(
+          `UPDATE auction_config SET
+            name = ?, starting_budget = ?, min_squad_size = ?, max_squad_size = ?,
+            min_base_price = ?, timer_seconds = ?, anti_snipe_threshold = ?, anti_snipe_reset = ?,
+            bid_increments_json = ?, host_pin = ?, status = ?
+           WHERE id = 1`
+        )
+        .run(
+          String(c.name ?? 'FC27 Champions Auction'),
+          Number(c.starting_budget ?? 500),
+          Number(c.min_squad_size ?? 16),
+          Number(c.max_squad_size ?? 22),
+          Number(c.min_base_price ?? 5),
+          Number(c.timer_seconds ?? 15),
+          Number(c.anti_snipe_threshold ?? 5),
+          Number(c.anti_snipe_reset ?? 8),
+          String(c.bid_increments_json ?? '[1, 2, 5, 10]'),
+          String(c.host_pin ?? 'm0st@k!m'),
+          safeStatus
+        );
+
+      const insMgr = this.db.prepare(
+        'INSERT INTO managers (id, name, club_name, color, pin, budget_remaining) VALUES (?, ?, ?, ?, ?, ?)'
+      );
+      for (const m of backup.managers) {
+        insMgr.run(
+          Number(m.id),
+          String(m.name),
+          String(m.club_name),
+          String(m.color),
+          String(m.pin),
+          Number(m.budget_remaining)
+        );
+      }
+
+      const insPlayer = this.db.prepare(`
+        INSERT INTO players (
+          id, ea_player_id, name, position, alternate_positions, ovr, real_club, league, nationality,
+          gender, tier, base_price, pace, shooting, passing, dribbling, defending, physicality,
+          skill_moves, weak_foot, preferred_foot, playstyles, status, sold_price, manager_id,
+          transferred_in_game, image_url
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const p of backup.players) {
+        insPlayer.run(
+          Number(p.id),
+          p.ea_player_id ? String(p.ea_player_id) : null,
+          String(p.name),
+          String(p.position),
+          String(p.alternate_positions ?? ''),
+          Number(p.ovr),
+          String(p.real_club ?? ''),
+          String(p.league ?? ''),
+          String(p.nationality ?? ''),
+          String(p.gender ?? "Men's Football"),
+          String(p.tier ?? 'Core'),
+          Number(p.base_price ?? 5),
+          Number(p.pace ?? 70),
+          Number(p.shooting ?? 70),
+          Number(p.passing ?? 70),
+          Number(p.dribbling ?? 70),
+          Number(p.defending ?? 70),
+          Number(p.physicality ?? 70),
+          Number(p.skill_moves ?? 3),
+          Number(p.weak_foot ?? 3),
+          String(p.preferred_foot ?? 'Right'),
+          String(p.playstyles ?? ''),
+          String(p.status ?? 'QUEUED'),
+          p.sold_price !== null && p.sold_price !== undefined ? Number(p.sold_price) : null,
+          p.manager_id !== null && p.manager_id !== undefined ? Number(p.manager_id) : null,
+          Number(p.transferred_in_game ?? 0),
+          p.image_url ? String(p.image_url) : null
+        );
+      }
+
+      if (Array.isArray(backup.bids)) {
+        const insBid = this.db.prepare(
+          'INSERT INTO bids (id, player_id, manager_id, amount, created_at) VALUES (?, ?, ?, ?, ?)'
+        );
+        for (const b of backup.bids) {
+          insBid.run(
+            Number(b.id),
+            Number(b.player_id),
+            Number(b.manager_id),
+            Number(b.amount),
+            Number(b.created_at)
+          );
+        }
+      }
+
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    } finally {
+      this.db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
+
   public close() {
     this.db.close();
   }

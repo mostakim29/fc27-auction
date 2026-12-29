@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { AuctionStateSnapshot, DatasetMeta, ManagerAdmin, Player } from '../types';
 import { PlayerCard, FutShieldCard } from './PlayerCard';
+import { SPECIALTY_OPTIONS, SpecialtyFilter, scorePlayerSpecialty } from '../utils/playerTraits';
 import {
   CheckCircle2,
   Database,
   Dices,
+  Download,
   Gavel,
   Pause,
   Play,
@@ -51,6 +53,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [selectedPosition, setSelectedPosition] = useState('ALL');
+  const [selectedSpecialty, setSelectedSpecialty] = useState<SpecialtyFilter>('ALL');
   const [autoStartOnDraw, setAutoStartOnDraw] = useState(true);
 
   // Dataset import
@@ -286,6 +289,51 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
     }
   };
 
+  const handleDownloadBackup = async () => {
+    const res = await fetch('/api/admin/backup', { headers: { 'x-host-pin': hostPin } });
+    if (!res.ok) {
+      showToast('err', 'Failed to download backup');
+      return;
+    }
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    a.download = `fc27-auction-backup-${stamp}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('ok', 'Full auction backup downloaded!');
+  };
+
+  const handleRestoreBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!window.confirm(`Restore entire auction from ${file.name}? This replaces current squads, budgets, and pool.`)) {
+      e.target.value = '';
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch('/api/admin/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-host-pin': hostPin },
+        body: JSON.stringify(parsed),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Restore failed');
+      showToast('ok', 'Auction fully restored from backup!');
+      fetchQueued();
+      fetchAdminManagers();
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Invalid backup file');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const filteredQueueAll = queuedPlayers
     .filter((p) => (selectedTier === 'ALL' ? true : p.tier === selectedTier))
     .filter((p) => {
@@ -302,9 +350,13 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
         p.name.toLowerCase().includes(q) ||
         p.realClub.toLowerCase().includes(q) ||
         p.position.toLowerCase().includes(q) ||
-        p.nationality.toLowerCase().includes(q)
+        p.nationality.toLowerCase().includes(q) ||
+        p.playstyles.toLowerCase().includes(q)
       );
-    });
+    })
+    .map((p) => ({ player: p, score: scorePlayerSpecialty(p, selectedSpecialty) }))
+    .filter((item) => (selectedSpecialty === 'ALL' ? true : item.score > 0))
+    .sort((a, b) => (selectedSpecialty === 'ALL' ? b.player.ovr - a.player.ovr : b.score - a.score || b.player.ovr - a.player.ovr));
 
   const filteredQueue = filteredQueueAll.slice(0, 60);
 
@@ -316,10 +368,15 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
   };
 
   const specificPositions = Array.from(new Set(queuedPlayers.map((p) => p.position.toUpperCase()))).sort();
+  const activeSpecObj = SPECIALTY_OPTIONS.find((s) => s.id === selectedSpecialty);
   const drawLabel =
-    selectedTier === 'ALL' && selectedPosition === 'ALL'
+    selectedTier === 'ALL' && selectedPosition === 'ALL' && selectedSpecialty === 'ALL'
       ? 'All'
-      : [selectedTier !== 'ALL' ? selectedTier : null, selectedPosition !== 'ALL' ? selectedPosition : null]
+      : [
+          selectedTier !== 'ALL' ? selectedTier : null,
+          selectedPosition !== 'ALL' ? selectedPosition : null,
+          selectedSpecialty !== 'ALL' ? activeSpecObj?.label.split('(')[0].trim() : null,
+        ]
           .filter(Boolean)
           .join(' • ');
 
@@ -372,7 +429,22 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={handleDownloadBackup}
+            title="Save a full snapshot of all managers, budgets, squads, and queue to your device"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-2 font-bold text-emerald-300 transition"
+          >
+            <Download className="h-3.5 w-3.5" /> Save Backup
+          </button>
+          <label
+            title="Restore a previously saved auction backup JSON (e.g. after a Render restart)"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-2 font-bold text-sky-300 cursor-pointer transition"
+          >
+            <Upload className="h-3.5 w-3.5" /> Restore Backup
+            <input type="file" accept=".json" onChange={handleRestoreBackup} className="hidden" />
+          </label>
           <span className="rounded-lg bg-slate-900 border border-slate-800 px-3 py-2 text-slate-300">
             Queued: <strong className="text-white">{state.stats.queuedCount}</strong> • Sold:{' '}
             <strong className="text-emerald-400">{state.stats.soldCount}</strong> • Unsold:{' '}
@@ -531,6 +603,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
                             handleHostAction('host:draw_random', {
                               tier: selectedTier,
                               position: selectedPosition,
+                              specialty: selectedSpecialty,
                               autoStart: autoStartOnDraw,
                             })
                           }
@@ -643,19 +716,34 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
               </select>
             </div>
 
+            <div className="mb-2.5">
+              <select
+                value={selectedSpecialty}
+                onChange={(e) => setSelectedSpecialty(e.target.value as SpecialtyFilter)}
+                aria-label="Filter by Specialty (Stats + PlayStyles)"
+                className="w-full rounded-lg border border-emerald-500/40 bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 focus:border-emerald-400 focus:outline-none"
+              >
+                {SPECIALTY_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="relative mb-3">
               <Search className="h-4 w-4 text-slate-500 absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search player, club, position..."
+                placeholder="Search player, club, position, PlayStyle..."
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
               />
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-              {filteredQueue.map((p) => (
+              {filteredQueue.map(({ player: p, score }) => (
                 <div
                   key={p.id}
                   className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 hover:border-slate-700"
@@ -665,9 +753,14 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({
                       {p.ovr}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-white truncate">
-                        {p.name}{' '}
-                        <span className="text-[11px] font-semibold text-emerald-400">{p.position}</span>
+                      <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
+                        <span className="truncate">{p.name}</span>
+                        <span className="text-[11px] font-semibold text-emerald-400 shrink-0">{p.position}</span>
+                        {selectedSpecialty !== 'ALL' && (
+                          <span className="rounded bg-emerald-500/20 border border-emerald-500/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 shrink-0">
+                            {activeSpecObj?.badgeIcon} {score.toFixed(0)}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">
                         {p.realClub} • Base ${p.basePrice}M

@@ -1,4 +1,5 @@
 import { AuctionDB } from './db.js';
+import { filterAndSortBySpecialty, SpecialtyFilter } from './playerTraits.js';
 import {
   AuctionConfig,
   AuctionStateSnapshot,
@@ -213,7 +214,12 @@ export class AuctionEngine {
     return { ok: true };
   }
 
-  public drawRandomPlayer(tier?: string, autoStart = false, position?: string): ActionResult {
+  public drawRandomPlayer(
+    tier?: string,
+    autoStart = false,
+    position?: string,
+    specialty?: SpecialtyFilter
+  ): ActionResult {
     let queued = this.db.getPlayers({ status: 'QUEUED', tier: tier && tier !== 'ALL' ? tier : undefined });
     if (position && position !== 'ALL') {
       const posUpper = position.toUpperCase();
@@ -223,8 +229,12 @@ export class AuctionEngine {
         queued = queued.filter((p) => p.position.toUpperCase() === posUpper);
       }
     }
+    if (specialty && specialty !== 'ALL') {
+      // Rank by combined stats + PlayStyles and draw randomly from the top 25 specialists
+      queued = filterAndSortBySpecialty(queued, specialty).slice(0, 25);
+    }
     if (queued.length === 0) {
-      return { ok: false, error: 'No queued players remaining matching that tier & position filter.' };
+      return { ok: false, error: 'No queued players remaining matching those filters.' };
     }
     const chosen = queued[Math.floor(Math.random() * queued.length)];
     return this.nominatePlayer(chosen.id, autoStart);
