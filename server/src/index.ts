@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Server as SocketIOServer } from 'socket.io';
 import { AuctionDB } from './db.js';
 import { AuctionEngine } from './auctionEngine.js';
+import { CloudAutoSync } from './cloudSync.js';
 import { getBundledDatasetMeta, parseCsvToPlayers } from './csvImporter.js';
 import { resolvePlayerAssets } from './playerImages.js';
 import { SpecialtyFilter } from './playerTraits.js';
@@ -32,8 +33,10 @@ export function createAuctionServer(dbPath = DB_PATH) {
   });
 
   const db = new AuctionDB(dbPath);
+  const cloudSync = new CloudAutoSync(db);
   const engine = new AuctionEngine(db, (snapshot) => {
     io.emit('state:update', snapshot);
+    cloudSync.scheduleSave();
   });
 
   // Helper to verify host PIN on admin routes
@@ -291,6 +294,7 @@ export function createAuctionServer(dbPath = DB_PATH) {
       return;
     }
     io.emit('transfer:updated', { playerId: id, transferred });
+    cloudSync.scheduleSave();
     res.json({ ok: true, player: updated });
   });
 
@@ -412,7 +416,7 @@ export function createAuctionServer(dbPath = DB_PATH) {
     });
   }
 
-  return { app, server, io, db, engine };
+  return { app, server, io, db, engine, cloudSync };
 }
 
 function getLocalIPs(): string[] {
@@ -432,15 +436,21 @@ function getLocalIPs(): string[] {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
 if (isMain) {
   const PORT = Number(process.env.PORT ?? 3000);
-  const { server } = createAuctionServer(DB_PATH);
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log('\n=================================================');
-    console.log('  FC27 LIVE TOURNAMENT AUCTION SERVER RUNNING');
-    console.log('=================================================');
-    console.log(`  Local:    http://localhost:${PORT}`);
-    for (const ip of getLocalIPs()) {
-      console.log(`  Wi-Fi:    http://${ip}:${PORT}`);
+  const { server, cloudSync } = createAuctionServer(DB_PATH);
+  (async () => {
+    if (cloudSync.isEnabled()) {
+      await cloudSync.restoreOnStartup();
     }
-    console.log('=================================================\n');
-  });
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log('\n=================================================');
+      console.log('  FC27 LIVE TOURNAMENT AUCTION SERVER RUNNING');
+      console.log('=================================================');
+      console.log(`  Local:    http://localhost:${PORT}`);
+      for (const ip of getLocalIPs()) {
+        console.log(`  Wi-Fi:    http://${ip}:${PORT}`);
+      }
+      console.log(`  Auto Cloud Sync: ${cloudSync.isEnabled() ? 'ENABLED (GitHub Gist)' : 'Local SQLite only'}`);
+      console.log('=================================================\n');
+    });
+  })();
 }
