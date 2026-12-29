@@ -106,7 +106,13 @@ export default function App() {
 
     if (socket.connected) reauthOnConnect();
 
+    // Keep-alive HTTP ping every 5 minutes while any tab is open (prevents Render free-tier sleep mid-auction)
+    const keepAlive = setInterval(() => {
+      fetch('/api/health').catch(() => {});
+    }, 5 * 60 * 1000);
+
     return () => {
+      clearInterval(keepAlive);
       socket.off('state:update', onState);
       socket.off('connect', reauthOnConnect);
     };
